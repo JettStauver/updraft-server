@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- Managing a server someone runs themselves. Everything it shows comes from /v1/own/..., see server/src/own.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Updraft server</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121110">
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/server.css">
+<script type="module" src="/server.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/server"><img src="/logo.svg" alt="">updraft</a>
+  <span id="me"></span>
+  <a class="btn small" id="chats" href="/app/">Your chats</a>
+  <button class="btn small" id="out">Sign out</button>
+</header>
+<main id="page" hidden>
+  <p id="err" role="alert"></p>
+  <section id="machines" hidden>
+    <div class="top"><h1>Machines</h1><button class="btn small" data-do="newMachine">New machine</button><button class="btn primary small" data-do="useServer">Connect Updraft</button></div>
+    <p class="about">Each one is a separate Linux computer inside this server, for Claude to work in. It can reach the internet, but not this server, your network or your other machines. Connect Updraft once, and it makes one machine for all your projects by itself, turns it off when nothing happens there and on again when you need it. Or make one by hand and use it here in the browser.</p>
+    <ul class="rows" id="machinelist"></ul>
+  </section>
+  <section>
+    <h2>Use this server in Updraft</h2>
+    <p class="about">In the Updraft app, open Account and sync, choose <strong>My own server</strong> and enter this address. Then sign in there: this browser lets it in.</p>
+    <div class="line"><code id="address"></code><button class="btn small" id="copyaddress">Copy</button></div>
+  </section>
+  <section>
+    <div class="top"><h2>Your sign-in</h2><button class="btn small" data-do="joinLink">Sign in on another device</button></div>
+    <ul class="rows" id="keylist"></ul>
+    <div class="line"><button class="btn small" data-do="addKey">New key</button><button class="btn small" data-do="addPasskey">Add a passkey</button></div>
+    <h3>Signed-in devices</h3>
+    <ul class="rows" id="devicelist"></ul>
+  </section>
+  <section id="people" hidden>
+    <div class="top"><h2>People</h2><button class="btn small" data-do="invite">Invite someone</button></div>
+    <p class="about">Only people you invite can use this server. Each has an account of their own, and nobody sees another’s chats or machines here. Whoever runs the server can get at its disk, so invite people who trust you.</p>
+    <ul class="rows" id="peoplelist"></ul>
+  </section>
+  <section id="status" hidden>
+    <h2>Server</h2>
+    <dl id="facts"></dl>
+  </section>
+</main>
+
+<div id="term" hidden>
+  <div class="bar"><strong id="termname"></strong><span id="termstate" role="status"></span><button class="btn small" id="termclose">Close</button></div>
+  <div id="screen"></div>
+</div>
+
+<dialog id="box"><form method="dialog">
+  <h2 id="boxtitle"></h2>
+  <p id="boxtext"></p>
+  <div id="boxmore"></div>
+  <p id="boxerr" role="alert"></p>
+  <div class="ends"><button class="btn small" value="" id="boxno" type="button">Cancel</button><button class="btn small primary" value="yes" id="boxyes"></button></div>
+</form></dialog>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</body>
+</html>

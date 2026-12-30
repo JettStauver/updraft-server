@@ -1,0 +1,15 @@
+# Only what the server is made of
+*
+!package.json
+!server/package.json
+!server/package-lock.json
+!server/LICENSE.md
+!server/src
+!server/migrations
+!server/self-host
+!website/src
+!website/public
+**/node_modules
+server/self-host/.env
+server/self-host/data
+server/self-host/machines

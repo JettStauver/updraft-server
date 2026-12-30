@@ -1,0 +1,10 @@
+#!/bin/sh
+# Turns this machine off when nothing has happened on it for a while: no chat working or waiting for an answer, nobody looking at one
+# (Updraft touches the file), nobody typing in the terminal, and nothing keeping it busy. Everything stays on its disk.
+# `touch /etc/updraft-stay-on` keeps it on.
+[ -e /etc/updraft-stay-on ] && exit 0
+quiet=1800 now=$(date +%s)
+[ "$(cut -d. -f1 /proc/uptime)" -gt "$quiet" ] || exit 0
+for f in /tmp/updraft-busy /dev/hvc0; do [ -e "$f" ] && [ $((now - $(stat -c '%X %Y' "$f" | tr ' ' '\n' | sort -n | tail -1))) -lt "$quiet" ] && exit 0; done
+awk '{ exit !($3 > 0.5) }' /proc/loadavg && exit 0 # a build or a server someone uses
+systemctl poweroff

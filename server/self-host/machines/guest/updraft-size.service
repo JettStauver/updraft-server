@@ -1,0 +1,7 @@
+[Unit]
+Description=Terminal size
+[Service]
+ExecStart=/usr/local/bin/updraft-size
+Restart=always
+[Install]
+WantedBy=multi-user.target

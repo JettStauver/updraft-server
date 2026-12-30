@@ -1,0 +1,55 @@
+/* What every page shares: the app's colours and type (src/app.css, .impeccable.md), buttons, header and footer. */
+:root {
+  --accent: #BA2B2B;
+  --on-accent: oklch(0.98 0.005 45);
+  --accent-text: color-mix(in oklch, var(--accent) 70%, white);
+  --bg: oklch(0.175 0.004 50);
+  --panel: oklch(0.155 0.004 50);
+  --raised: oklch(0.21 0.005 50);
+  --hover: oklch(0.24 0.005 50);
+  --active: oklch(0.27 0.006 50);
+  --line: oklch(0.265 0.005 50);
+  --line-soft: oklch(0.225 0.005 50);
+  --text: oklch(0.985 0.002 50);
+  --muted: oklch(0.87 0.004 50);
+  --faint: oklch(0.72 0.005 50);
+  --ok: oklch(0.76 0.14 155);
+  --sans: 'Geist', system-ui, sans-serif;
+  --mono: 'Geist Mono', 'Cascadia Code', Consolas, monospace;
+  --r1: 6px; --r2: 8px; --r3: 12px;
+  --pad: clamp(20px, 4vw, 56px);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 var(--pad); }
+p { margin: 0; }
+
+header .wrap { display: flex; align-items: center; height: 76px; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 21px; letter-spacing: -0.04em; text-decoration: none; }
+.brand img { height: 26px; }
+header .btn, .signin { margin-left: auto; }
+.signin { padding: 10px 6px; font-weight: 600; font-size: 15px; color: var(--muted); text-decoration: none; }
+.signin:hover { color: var(--text); }
+.signin + .btn { margin-left: 0; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--raised); font-weight: 600; font-size: 15px; cursor: pointer; text-decoration: none; transition: background .15s, transform .15s var(--spring); }
+.btn:hover { background: var(--hover); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklch, var(--accent) 88%, white); }
+.btn.small { height: 36px; padding: 0 14px; font-size: 14px; }
+.btn svg { width: 16px; height: 16px; }
+
+h1, h2 { text-wrap: balance; }
+.brand img { width: auto; }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 32px; font-size: 13.5px; color: var(--faint); }
+footer nav { display: flex; gap: 20px; }
+footer a { text-decoration: none; }
+footer a:hover { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

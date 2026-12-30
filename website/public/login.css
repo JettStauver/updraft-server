@@ -1,0 +1,36 @@
+/* The sign-in page (login.html). Its font is our own copy: this page loads nothing from anyone else. */
+@font-face { font-family: 'Geist'; src: url(/fonts/geist.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+[hidden] { display: none !important; }
+body { min-height: 100dvh; display: flex; flex-direction: column; background: var(--panel); }
+header { padding: 26px var(--pad); }
+.brand { display: inline-flex; }
+main { flex: 1; width: 100%; max-width: 408px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; justify-content: center; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -.03em; }
+#lead { margin-top: 10px; color: var(--muted); overflow-wrap: anywhere; }
+#lead strong { color: var(--text); font-weight: 600; }
+#err { color: oklch(0.76 0.14 28); font-size: 15px; }
+#err:not(:empty) { margin-top: 16px; }
+section, form { display: grid; gap: 12px; }
+section { margin-top: 28px; }
+.btn { width: 100%; justify-content: center; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn[aria-busy="true"]::after { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+label { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: -4px; }
+input { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg); color: var(--text); font: inherit; }
+input::placeholder { color: var(--faint); }
+input:hover { border-color: oklch(0.36 0.006 50); }
+input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -1px; }
+#code { height: 56px; font-size: 26px; font-weight: 600; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.or { display: flex; align-items: center; gap: 14px; margin: 6px 0; color: var(--faint); font-size: 14px; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.fine { color: var(--faint); font-size: 14px; }
+.link { padding: 0; border: 0; background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+footer { padding: 24px var(--pad) 32px; text-align: center; font-size: 13.5px; color: var(--faint); }
+footer a { text-decoration: underline; text-underline-offset: 3px; }
+/* On someone's own server */
+.mono { font-family: var(--mono); font-size: 13px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tick { display: flex; align-items: center; gap: 10px; color: var(--text); cursor: pointer; }
+.tick input { width: 18px; height: 18px; accent-color: var(--accent); }

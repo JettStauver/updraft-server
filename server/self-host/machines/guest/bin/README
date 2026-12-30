@@ -1,0 +1,2 @@
+RELEASE names the version of Updraft for Linux that machines get, and its checksum. scripts/linux.sh writes it.
+A file called `updraft` here is used instead of downloading it.

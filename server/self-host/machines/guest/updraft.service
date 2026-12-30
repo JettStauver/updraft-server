@@ -1,0 +1,16 @@
+[Unit]
+Description=Updraft
+ConditionPathExists=/usr/local/bin/updraft
+After=network.target
+[Service]
+User=agent
+RuntimeDirectory=updraft
+RuntimeDirectoryMode=0700
+# The machine's sign-in to its own account on the server, handed over by manager.mjs
+ExecStartPre=+/bin/sh -c 'modprobe qemu_fw_cfg; install -o agent -m 600 /sys/firmware/qemu_fw_cfg/by_name/opt/updraft/token/raw /run/updraft/token'
+ExecStart=/usr/local/bin/updraft-home
+Restart=always
+RestartSec=3
+TimeoutStopSec=8
+[Install]
+WantedBy=multi-user.target

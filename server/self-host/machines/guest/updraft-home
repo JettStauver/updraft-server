@@ -1,0 +1,5 @@
+#!/bin/sh
+# Updraft without a window: a screen that only exists in memory.
+export HOME=/home/agent SHELL=/bin/bash UPDRAFT_MACHINE=/run/updraft/token WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1
+cd "$HOME" && updraft-claude
+exec dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' updraft --hidden
