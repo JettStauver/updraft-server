@@ -1,5 +1,6 @@
 // The management page's behaviour, see server.html. Names come from people, so everything is put in as text, never as HTML.
 import { newKey, openKey, saveKey } from '/key.js';
+import { signIn, atPrompt, follow } from '/signin.js';
 
 const $ = (id) => document.getElementById(id);
 let me, account;
@@ -107,20 +108,16 @@ async function showStatus() {
   const s = await api('GET', 'own/status'), facts = { Version: s.version, Addresses: s.addresses.join(', '), 'Synced data': size(s.used), 'Free disk space': `${size(s.free)} of ${size(s.disk)}` };
   $('facts').replaceChildren(...Object.entries(facts).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
 }
-/** Signing in is done by the programs themselves, in the machine's own terminal: this page never sees a login. */
-const SIGN_IN = {
-  claude: 'clear; claude auth login --claudeai\r', // without Claude Code's setup questions
-  // And a name for commits, with GitHub's address that keeps the real one private, unless there is one already.
-  // No input, so gh asks nothing: it shows the code and waits. The page is a link you can click.
-  github: 'clear; printf "Open \\e]8;;https://github.com/login/device\\e\\\\\\\\github.com/login/device\\e]8;;\\e\\\\\\\\ and enter the code below. It can take a moment to go on after that.\\n\\n"; gh auth login --hostname github.com --git-protocol https --scopes workflow --web < /dev/null && gh auth setup-git && { git config --global user.email || { git config --global user.name "$(gh api user --jq \'.name // .login\')"; git config --global user.email "$(gh api user --jq \'"\\(.id)+\\(.login)@users.noreply.github.com"\')"; }; } && echo "Done, you can close this."\r',
-};
+/** Which sign-ins this browser saw finish on a machine: those aren't offered again. The app still leads to them when a login runs out. */
+const signedIn = (m) => (localStorage[`signed-in-${m.id}`] ?? '').split(' ');
+const remember = (m, kind, yes) => { localStorage[`signed-in-${m.id}`] = [...signedIn(m).filter((k) => k && k !== kind), ...(yes ? [kind] : [])].join(' '); };
 const STATE = { on: 'On', off: 'Off', stopping: 'Shutting down…' };
 let polling;
 async function showMachines() {
   clearTimeout(polling);
   const { machines, room, problem, size: each } = await api('GET', 'own/machines'), act = (m, what) => async () => { await api('POST', `own/machines/${m.id}/${what}`, {}); await showMachines(); };
   fill('machinelist', machines.map((m) => row(m.name, `${STATE[m.state]}, ${size(m.used)} on disk`, el('span', { className: `dot ${m.state}` }),
-    m.state === 'on' && button('Open', () => openTerminal(m), { className: 'btn small primary' }), m.state === 'on' && button('Sign in to Claude', () => openTerminal(m, SIGN_IN.claude)), m.state === 'on' && button('Sign in to GitHub', () => openTerminal(m, SIGN_IN.github)), m.state === 'on' && button('Shut down', act(m, 'stop')), m.state === 'off' && button('Start', act(m, 'start')),
+    m.state === 'on' && button('Open', () => openTerminal(m), { className: 'btn small primary' }), m.state === 'on' && !signedIn(m).includes('claude') && button('Sign in to Claude', () => openTerminal(m, 'claude')), m.state === 'on' && !signedIn(m).includes('github') && button('Sign in to GitHub', () => openTerminal(m, 'github')), m.state === 'on' && button('Shut down', act(m, 'stop')), m.state === 'off' && button('Start', act(m, 'start')),
     m.state === 'off' && button('Delete', async () => { if (await ask({ title: `Delete ${m.name}?`, text: 'Everything on it is gone for good, also work that isn’t pushed yet.', yes: 'Delete', work: () => api('DELETE', `own/machines/${m.id}`) })) await showMachines(); }))),
   problem ?? `No machines yet. This server has room for ${Math.min(room.make, room.start)} now, each with ${each.cpus} processors, ${each.memory} MB of memory and up to ${each.disk} GB of disk.`);
   document.querySelector('[data-do=newMachine]').disabled = !!problem;
@@ -136,30 +133,77 @@ async function useServer() {
 /* ---- a machine's terminal ---- */
 
 let closeTerminal;
-async function openTerminal(m, type = '') {
+/** The panel above the terminal while signing in, see signin.js. For GitHub the terminal itself stays out of sight, unless asked for. */
+function signInPanel(kind, again) {
+  const name = { claude: 'Claude', github: 'GitHub' }[kind], show = (open) => { $('term').classList.toggle('folded', !open); };
+  const tell = (title, text, ...more) => { $('signin').replaceChildren(el('h2', {}, title), el('p', {}, text), ...more); };
+  const go = (text, href, props) => el('a', { className: 'btn primary', href, target: '_blank', rel: 'noopener noreferrer', ...props }, text);
+  const peek = () => el('button', { className: 'btn small', onclick: (e) => { show(true); e.currentTarget.remove(); } }, 'Show the terminal');
+  let was = '';
+  $('signin').hidden = false; show(kind === 'claude');
+  return ({ state, code, link }) => {
+    if (was === (was = JSON.stringify([state, code, link]))) return;
+    if (state === 'busy') { show(true); tell('Waiting for the terminal', `If a program is open in it, close that first. Then signing in to ${name} starts by itself.`); }
+    else if (state === 'starting') tell(`Sign in to ${name}`, 'One moment…', ...(kind === 'github' ? [peek()] : []));
+    else if (state === 'done') { show(false); tell(`Signed in to ${name}`, 'It stays signed in on this machine, for all your projects.', el('button', { className: 'btn primary', onclick: () => closeTerminal?.() }, 'Close')); $('signin').querySelector('button').focus(); }
+    else if (state === 'failed') { show(true); tell('That didn’t work', 'The terminal below says why.', el('button', { className: 'btn primary', onclick: again }, 'Try again')); }
+    else if (kind === 'github') {
+      const copy = async () => { await navigator.clipboard?.writeText(code); note.textContent = 'Copied. Paste it on GitHub’s page. This screen goes on by itself, which can take a moment.'; };
+      const note = el('p', { role: 'status' }, 'The button copies this code and opens GitHub. Paste it there and approve.');
+      $('signin').replaceChildren(el('h2', {}, 'Sign in to GitHub'), el('code', { className: 'code' }, code), note, go('Copy code and open GitHub', 'https://github.com/login/device', { onclick: () => { copy().catch(() => { note.textContent = 'Couldn’t copy the code. Type it over on GitHub’s page.'; }); } }), peek());
+      $('signin').querySelector('a').focus();
+    } else {
+      tell('Sign in to Claude', 'Sign in on Claude’s page and copy the code it gives you. Come back, paste it in the terminal below and press Enter. The code goes straight to Claude Code.', go('Open Claude’s sign-in page', link, { onclick: () => $('screen').querySelector('textarea')?.focus() }));
+      $('signin').querySelector('a').focus();
+    }
+  };
+}
+async function openTerminal(m, kind, again) {
+  if (again) remember(m, kind, false);
   const [{ Terminal }, { FitAddon }, { url }] = await Promise.all([import('/vendor/xterm.js'), import('/vendor/fit.js'), api('POST', `own/machines/${m.id}/terminal`, {})]);
   const css = getComputedStyle(document.documentElement);
   const term = new Terminal({ fontFamily: css.getPropertyValue('--mono'), fontSize: 14, scrollback: 5000, cursorBlink: true, theme: { background: '#0e0d0c', foreground: '#f3efec' } }), fit = new FitAddon();
   $('termname').textContent = m.name; $('termstate').textContent = 'Connecting…'; $('term').hidden = false; $('page').inert = true;
+  const ws = new WebSocket(url), text = new TextEncoder(), send = (d) => ws.readyState === 1 && ws.send(text.encode(d));
+  let typed = false, over = false, seen = '', out = new TextDecoder(), replay = true, timer;
+  const panel = kind && signInPanel(kind, () => { typed = over = false; look(); term.focus(); });
+  panel?.({ state: 'starting' });
   term.loadAddon(fit); term.open($('screen')); fit.fit(); term.focus();
-  const ws = new WebSocket(url), text = new TextEncoder();
   ws.binaryType = 'arraybuffer';
   const tell = () => ws.readyState === 1 && ws.send(JSON.stringify({ cols: term.cols, rows: term.rows }));
   const watch = new ResizeObserver(() => fit.fit()); watch.observe($('screen'));
   term.onResize(tell);
-  term.onData((d) => ws.readyState === 1 && ws.send(text.encode(d)));
+  // Opening shows what was printed before. Programs asked the terminal things in there ("where is the cursor?"): answering now would type the answer at the prompt.
+  for (const id of [{ final: 'n' }, { prefix: '?', final: 'n' }, { final: 'c' }, { prefix: '>', final: 'c' }, { prefix: '>', final: 'q' }, { intermediates: '$', final: 'p' }, { prefix: '?', intermediates: '$', final: 'p' }]) term.parser.registerCsiHandler(id, () => replay);
+  term.parser.registerDcsHandler({ intermediates: '$', final: 'q' }, () => replay);
+  for (const id of [4, 10, 11, 12]) term.parser.registerOscHandler(id, (d) => replay && d.includes('?'));
+  // Copy and paste as everywhere else: Ctrl+C copies when something is selected and stops the program when not. The browser does the rest.
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown' || !(e.ctrlKey || e.metaKey) || e.altKey) return true;
+    if (e.code === 'KeyC' && term.hasSelection()) { setTimeout(() => term.clearSelection()); return false; }
+    return e.code !== 'KeyV';
+  });
+  term.onData(send);
   term.onBinary((d) => ws.readyState === 1 && ws.send(Uint8Array.from(d, (c) => c.charCodeAt(0))));
-  ws.onopen = () => { $('termstate').textContent = ''; tell(); };
-  let seen = '';
-  ws.onmessage = (e) => {
-    term.write(new Uint8Array(e.data));
-    if (!type) return;
-    // Only at an empty prompt: something else may be open there.
-    seen = (seen + new TextDecoder().decode(e.data)).slice(-4000);
-    if (/\$ $/.test(seen.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ''))) { ws.send(text.encode(type)); type = ''; }
+  /** Types the sign-in once there is an empty prompt (something else may be open), and follows it from there. */
+  function look() {
+    if (!kind || over) return;
+    if (typed) { const now = follow(kind, seen); over = now.state === 'done' || now.state === 'failed'; if (now.state === 'done') remember(m, kind, true); return panel(now); }
+    if (!atPrompt(seen)) return;
+    clearTimeout(timer); seen = ''; typed = true;
+    panel({ state: 'starting' }); send(`\x15${signIn(kind, again)}`); // Ctrl+U: nothing left on the line
+  }
+  ws.onopen = () => {
+    $('termstate').textContent = ''; tell();
+    setTimeout(() => term.write('', () => { replay = false; }), 1000);
+    if (kind) timer = setTimeout(() => panel({ state: 'busy' }), 5000);
   };
-  ws.onclose = (e) => { $('termstate').textContent = e.reason || 'Disconnected. Close this and open it again.'; };
-  closeTerminal = () => { ws.onclose = null; ws.close(); watch.disconnect(); term.dispose(); $('term').hidden = true; $('page').inert = false; closeTerminal = null; showMachines().catch(() => {}); };
+  ws.onmessage = (e) => { term.write(new Uint8Array(e.data)); if (kind) { seen = (seen + out.decode(e.data, { stream: true })).slice(-20000); look(); } };
+  ws.onclose = (e) => { clearTimeout(timer); $('termstate').textContent = e.reason || 'Disconnected. Close this and open it again.'; $('signin').hidden = true; $('term').classList.remove('folded'); };
+  closeTerminal = () => {
+    if (typed && !over) send('\x03'); // or it keeps waiting there
+    clearTimeout(timer); ws.onclose = ws.onmessage = null; ws.close(); watch.disconnect(); term.dispose(); $('term').hidden = $('signin').hidden = true; $('term').classList.remove('folded'); $('page').inert = false; closeTerminal = null; showMachines().catch(() => {});
+  };
 }
 $('termclose').onclick = () => closeTerminal?.();
 
@@ -176,5 +220,5 @@ try {
   // From Updraft, to sign in to Claude (#terminal) or GitHub (#github) on a machine.
   const [, to, id] = /^#(terminal|github)=([0-9a-f]{12})$/.exec(location.hash) ?? [], m = id && me.machines && (await api('GET', 'own/machines')).machines.find((x) => x.id === id && x.state === 'on');
   if (id) history.replaceState(null, '', location.pathname);
-  if (m) await openTerminal(m, SIGN_IN[to] ?? SIGN_IN.claude);
+  if (m) await openTerminal(m, to === 'github' ? 'github' : 'claude', to === 'terminal');
 } catch (e) { $('page').hidden = false; $('err').textContent = e.message; }

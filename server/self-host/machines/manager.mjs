@@ -115,6 +115,9 @@ function boot(m) {
 }
 /** A machine's own sockets. QEMU makes them in a folder it can write to, so a link to somewhere else is not followed. */
 const dial = (m, file) => { const at = join(m.dir, file); return connect(existsSync(at) && !lstatSync(at).isSocket() ? '/nonexistent' : at); };
+/** What was printed before, without the questions programs asked the terminal then ("where is the cursor?"): the answer would be typed at the prompt. */
+const replay = (screen) => Buffer.from(screen.toString('latin1').replace(/\x1b\[[?>=]?[\d;]*[cn]|\x1b\[>[\d;]*q|\x1b\[\??[\d;]*\$p|\x1bP[$+]q[^\x1b]*\x1b\\|\x1b\](?:4;\d+|1[0-2]);\?(?:\x07|\x1b\\)/g, ''), 'latin1');
+const ANSWER = /^(?:\x1b\[[?>]?[\d;]*(?:[Rcn]|\$y)|\x1b\](?:4|1[0-2]);[^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\)+$/;
 /** The machine's screen has one listener, us, for as long as it runs; any number of terminals watch along. The other line is for the size
  *  of the terminal: the machine asks for it once it is ready to hear it (guest/updraft-size). */
 function watch(m, child, file, tries = 0) {
@@ -198,9 +201,10 @@ server.on('upgrade', (req, socket) => {
     const { m, act } = find(req.url);
     if (!m?.child || act !== 'console') throw new Fail(409, 'off');
     socket.write('HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: console\r\n\r\n');
-    socket.write(m.screen);
+    socket.write(replay(m.screen));
     m.viewers.add(socket);
-    socket.on('data', (d) => m.console?.write(d)).on('close', () => m.viewers.delete(socket));
+    // Every terminal answers a question from the machine: only the newest one's answer goes back.
+    socket.on('data', (d) => { if (!ANSWER.test(d.toString('latin1')) || [...m.viewers].at(-1) === socket) m.console?.write(d); }).on('close', () => m.viewers.delete(socket));
   } catch (e) { socket.end(`HTTP/1.1 ${e.status ?? 500} No\r\ncontent-length: 0\r\nconnection: close\r\n\r\n`); }
 });
 mkdirSync(join(SOCKET, '..'), { recursive: true });

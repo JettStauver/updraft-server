@@ -125,6 +125,11 @@ This chat was about to move to another computer, but that did not work, so you a
 
 Shown in Updraft as What's New. New changes go under \`## Next\`; how to write and release them is in CLAUDE.md.
 
+## 26.1.65 - 2026-12-30
+- Signing in to GitHub or Claude on your own server has a clear screen now: one button copies GitHub's code and opens the page. Once you're signed in, the button for it goes away.
+- Copy and paste work as usual in your server's terminal: Ctrl+C copies what you selected, Ctrl+V pastes.
+- Fixed: Bits like ";204R" appeared by themselves in your server's terminal.
+
 ## 26.1.64 - 2026-12-30
 - Run Updraft’s server yourself (beta): sync your computers through your own server instead of ours, under Account and sync, Where things run
 - Your own server signs you in with a key made in your browser: no password, email address or Google needed

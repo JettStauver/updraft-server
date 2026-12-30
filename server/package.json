@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check:own": "node check.mjs --own && node self-host/check.mjs"
+    "check:own": "node check.mjs --own && node self-host/check.mjs && node self-host/signin.check.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.0",

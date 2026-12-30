@@ -42,7 +42,7 @@ const ASSETS = { async fetch(req) {
   if (path === '/login.html') bytes = String(bytes).replace('<html lang="en">', '<html lang="en" data-own>');
   return new Response(bytes, { headers: { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': path.startsWith('/app/assets/') ? 'max-age=31536000, immutable' : 'no-cache' } });
 } };
-const VENDOR = { '/server.js': 'server.js', '/server.css': 'server.css', '/vendor/xterm.js': '../node_modules/@xterm/xterm/lib/xterm.mjs', '/vendor/xterm.css': '../node_modules/@xterm/xterm/css/xterm.css', '/vendor/fit.js': '../node_modules/@xterm/addon-fit/lib/addon-fit.mjs', '/vendor/qr.js': '../node_modules/uqr/dist/index.mjs' };
+const VENDOR = { '/server.js': 'server.js', '/server.css': 'server.css', '/signin.js': 'signin.js', '/vendor/xterm.js': '../node_modules/@xterm/xterm/lib/xterm.mjs', '/vendor/xterm.css': '../node_modules/@xterm/xterm/css/xterm.css', '/vendor/fit.js': '../node_modules/@xterm/addon-fit/lib/addon-fit.mjs', '/vendor/qr.js': '../node_modules/uqr/dist/index.mjs' };
 const page = (name, type) => new Response(readFileSync(join(here, name)), { headers: { 'content-type': TYPES[type], 'cache-control': 'no-cache' } });
 const PASSED_ON = /^\/(v1\/|login(\/|$)|app(\/|$)|fonts\/|(site|login)\.css$|(login|key)\.js$|logo\.svg$|favicon\.png$)/;
 
