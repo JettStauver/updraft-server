@@ -63,6 +63,24 @@ services:
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 60s # machines get to shut down properly
 
+  # Instead of machines, for a VPS without /dev/kvm: one workspace for one person, in this container itself. Less of a wall, see README.md.
+  no-vm:
+    profiles: [no-vm]
+    build: { context: ./machines, target: no-vm }
+    restart: unless-stopped
+    init: true
+    volumes: [workspace:/data, home:/home/agent, socket:/run/updraft]
+    networks: [machines]
+    read_only: true
+    tmpfs: ["/tmp:exec,mode=1777"]
+    shm_size: 1gb
+    mem_limit: "${MACHINE_MEMORY:-0}m"
+    pids_limit: 4000
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, DAC_OVERRIDE, KILL, NET_ADMIN, SETPCAP]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+
 networks:
   front:
   machines:
@@ -72,3 +90,5 @@ volumes:
   socket:
   caddy:
   machines:
+  workspace:
+  home:

@@ -80,6 +80,11 @@ try {
   for (const [m, p] of [['GET', 'people'], ['POST', 'people'], ['GET', 'status'], ['POST', `people/${made.id}/link`], ['DELETE', `people/${made.id}`]]) assert.equal((await v1(anna.cookie, m, `own/${p}`, m === 'GET' ? undefined : { name: 'Eve', admin: true })).status, 403);
   assert.equal((await v1(owner.cookie, 'POST', 'own/people', { name: 'Eve' }, 'https://evil.example')).status, 401);
   const ownerId = (await v1(owner.cookie, 'GET', 'me')).id;
+  assert.equal((await v1(owner.cookie, 'POST', 'own/name', { name: 'anna' })).status, 409);
+  assert.equal((await v1(owner.cookie, 'POST', 'own/name', { name: '<b>x' })).status, 400);
+  assert.equal((await v1(owner.cookie, 'POST', 'own/name', { name: 'Olga' })).status, 200);
+  assert.equal((await v1(owner.cookie, 'GET', 'own')).name, 'Olga');
+  assert.equal((await v1(owner.cookie, 'POST', 'own/name', { name: 'Owner' })).status, 200);
   assert.equal((await v1(owner.cookie, 'DELETE', `own/people/${ownerId}`)).status, 409);
   assert((await v1(owner.cookie, 'GET', 'own/status')).free > 0);
 
@@ -128,7 +133,7 @@ try {
   const box = await as(boxToken, 'GET', 'me', null, HOME), boss = await v1(owner.cookie, 'GET', 'me');
   assert.deepEqual([box.name, box.devices.map((d) => d.platform)], ['Website', ['Machine']]);
   assert.notEqual(box.id, boss.id);
-  for (const [m, p] of [['GET', 'own'], ['GET', 'own/machines'], ['POST', 'own/machines'], ['POST', 'own/link'], ['GET', 'own/people'], ['DELETE', 'me'], ['DELETE', 'key'], ['PUT', 'key'], ['DELETE', `devices/${box.device}`], ['POST', 'passkeys'], ['PUT', 'open'], ['PATCH', 'me']])
+  for (const [m, p] of [['GET', 'own'], ['GET', 'own/machines'], ['POST', 'own/machines'], ['POST', 'own/link'], ['POST', 'own/name'], ['GET', 'own/people'], ['DELETE', 'me'], ['DELETE', 'key'], ['PUT', 'key'], ['DELETE', `devices/${box.device}`], ['POST', 'passkeys'], ['PUT', 'open'], ['PATCH', 'me']])
     assert.equal((await as(boxToken, m, p)).status, 403, `${m} ${p}`);
   for (const p of ['/login', '/server', '/healthz', '/v1/own', '/v1/own/people', '/login/who', '/v1/../server']) assert.equal((await fetch(HOME + p)).status, 404, p); // the machines' door has nothing else
   assert.match((await as(boxToken, 'POST', 'live', null, HOME)).url, /^ws:\/\/10\.0\.2\.2:8787\/v1\/live/);

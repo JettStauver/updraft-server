@@ -13,3 +13,4 @@
 server/self-host/.env
 server/self-host/data
 server/self-host/machines
+server/self-host/art

@@ -5,6 +5,7 @@
   <a href="https://buildwithupdraft.com"><b>Get the app</b></a> &nbsp;·&nbsp;
   <a href="#start"><b>Start</b></a> &nbsp;·&nbsp;
   <a href="#workspace"><b>Workspace</b></a> &nbsp;·&nbsp;
+  <a href="#a-vps-without-virtual-machines"><b>Without a VM</b></a> &nbsp;·&nbsp;
   <a href="#how-it-is-kept-safe"><b>Security</b></a>
 </p>
 
@@ -18,7 +19,7 @@ This is Updraft's server, to run yourself: sign-in and sync for the [Updraft](ht
 ## What you need
 - A Linux computer or VPS that stays on, with Docker and Docker Compose 2.
 - An address with HTTPS: a domain, a Cloudflare Tunnel or Tailscale.
-- For machines: an Intel or AMD processor and `/dev/kvm`. Many VPSs don't offer it; `ls /dev/kvm` tells. Count on 4 GB of memory for each person whose Claude works there, 8 GB if they run several chats at once.
+- For the workspace: an Intel or AMD processor, and `/dev/kvm` for virtual machines. Many VPSs don't offer it; `ls /dev/kvm` tells. There is [a setting to do without](#a-vps-without-virtual-machines). Count on 4 GB of memory for each person whose Claude works there, 8 GB if they run several chats at once.
 
 ## Start
 ```sh
@@ -39,7 +40,14 @@ Then in the Updraft app: Account and sync, My own server, and enter the address.
 | Tailscale | `ADDRESS=https://<computer>.<tailnet>.ts.net`<br>`COMPOSE_PROFILES=` | On this computer: `sudo tailscale serve --bg 8787`. Only your own Tailscale devices can open it |
 | Your own proxy | `ADDRESS=https://updraft.example.com`<br>`COMPOSE_PROFILES=` | Send it to `127.0.0.1:8787`, keep the `Host` header, and add the visitor's address to the end of `X-Forwarded-For` |
 
-Add `machines` to `COMPOSE_PROFILES` for machines, such as `COMPOSE_PROFILES=https,machines`. After changing `.env`: `docker compose up -d`.
+For the workspace, add one of these to `COMPOSE_PROFILES`:
+
+| | Claude works in | Needs |
+|---|---|---|
+| `machines` | A virtual machine, the safest. More people can have one | `/dev/kvm` |
+| `no-vm` | A locked-down container, [without a virtual machine](#a-vps-without-virtual-machines). One person | Any Intel or AMD VPS |
+
+Such as `COMPOSE_PROFILES=https,machines`. After changing `.env`: `docker compose up -d`.
 Plain `http://` is refused, except for `http://localhost`: browsers only allow sign-in keys and passkeys over HTTPS.
 Don't put Cloudflare Access or another sign-in page in front of it: the apps can't get past that.
 
@@ -84,6 +92,18 @@ Each machine is a virtual machine with its own Linux, disk, Claude Code and Updr
 
 </details>
 
+### A VPS without virtual machines
+Put `no-vm` instead of `machines` in `.env`, such as `COMPOSE_PROFILES=https,no-vm`, and Claude works in a locked-down container instead.
+
+> [!WARNING]
+> A container shares its kernel with the server, so it is less of a wall than a virtual machine: a serious bug in Linux could let a program out of it. Use it on a VPS that does nothing else.
+
+- There is one workspace, for one person. Others you invite can sync, but not run Claude there.
+- The firewall is the same: internet, but not the server, its network or the cloud provider's own addresses.
+- Claude can't become root there, so no `sudo` or `apt install`. The usual tools (git, Node, Python, a compiler) are there, and `npm` and `pip` install inside a project.
+- It doesn't go to sleep. `MACHINE_MEMORY` in `.env` sets the most memory it may use; without it there is no limit.
+- Going from one to the other makes a new workspace: move your chats back first.
+
 ## Signing in to the server
 - **Sign-in key**: made in your browser, kept in your password manager. The server only has its public half and checks a signature, so nothing on the server can sign in as you.
 - **Passkey**: can be added afterwards. It belongs to one address.
@@ -117,7 +137,7 @@ Machines are not in it: push your work, as on any computer.
 - The server runs without root or any system rights, on a read-only disk, and only listens on this computer. HTTPS, a tunnel or Tailscale is the way in.
 - It answers only to the addresses in `ADDRESS`, limits tries per visitor, and gets no copy of any private key.
 - Synced data is encrypted by the apps. By default the server keeps a locked copy of the key, so signing in is enough on a new computer; with Enhanced Protection in the app it has none.
-- Machines are virtual machines, not containers. Each runs as a system user of its own, and a firewall that is loaded before any machine keeps them off everything nearby. Their service is on a separate network, without access to accounts, the database or Docker.
+- Machines are virtual machines, not containers, unless you choose `no-vm`. Each runs as a system user of its own, and a firewall that is loaded before any machine keeps them off everything nearby. Their service is on a separate network, without access to accounts, the database or Docker.
 - Whoever can sign in to the server computer itself can read what is on it, also inside machines.
 
 ## What is different from Updraft's cloud

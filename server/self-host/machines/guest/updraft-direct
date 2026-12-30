@@ -1,0 +1,6 @@
+#!/bin/bash
+# The workspace of a server without virtual machines (NO_VM, manager.mjs), as its user: Updraft out of sight, and a terminal in front.
+export HOME=/home/agent USER=agent LOGNAME=agent SHELL=/bin/bash TERM=xterm-256color
+cd "$HOME" || exit 1
+(while :; do updraft-home; sleep 5; done) < /dev/null > /dev/null 2>&1 &
+exec script -qfc 'tty > /tmp/updraft-tty; while :; do bash -l; sleep 1; done' /dev/null

@@ -75,7 +75,7 @@ export async function start({ port = 8787, host, data, address, more = {} }) {
   const terminals = new Set(); // { ws, owner, device }
   const env = {
     DB, FILES: openFiles(DB.raw, join(data, 'files')), LIMIT: openLimit(30), KEY_SECRET: readFileSync(secretAt, 'utf8').trim(), VERSION, OWN: '1',
-    MACHINES: /\bmachines\b/.test(process.env.PARTS ?? '') ? openMachines('/run/updraft/machines.sock') : null,
+    MACHINES: /\b(machines|no-vm)\b/.test(process.env.PARTS ?? '') ? openMachines('/run/updraft/machines.sock') : null,
     status() {
       const { bavail, bsize, blocks } = statfsSync(data);
       return { version: VERSION, addresses: [...known.values()], used: Number(DB.raw.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM _files').get().n), free: bavail * bsize, disk: blocks * bsize };

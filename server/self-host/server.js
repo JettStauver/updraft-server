@@ -3,7 +3,7 @@ import { newKey, openKey, saveKey } from '/key.js';
 import { signIn, atPrompt, follow } from '/signin.js';
 
 const $ = (id) => document.getElementById(id);
-let me, account;
+let me, account, elsewhere;
 
 async function api(method, path, data) {
   const r = await fetch(`/v1/${path}`, { method, ...(data && { body: JSON.stringify(data), headers: { 'content-type': 'application/json' } }) }).catch(() => { throw new Error('Can’t reach the server. Check your connection and try again.'); });
@@ -87,7 +87,8 @@ async function showMe() {
   [me, account] = await Promise.all([api('GET', 'own'), api('GET', 'me')]);
   // Their apps use this server for Claude but sync elsewhere: the chats are there, and an account here would look empty.
   const on = account.devices.map((d) => d.platform);
-  if (on.some((p) => p.startsWith('Machines ')) && !on.some((p) => /^(Windows|Mac|iPhone)$/.test(p))) $('chats').href = 'https://buildwithupdraft.com/app/';
+  elsewhere = on.some((p) => p.startsWith('Machines ')) && !on.some((p) => /^(Windows|Mac|iPhone)$/.test(p));
+  if (elsewhere) $('chats').href = 'https://buildwithupdraft.com/app/';
   $('me').textContent = me.name; $('address').textContent = location.origin;
   fill('keylist', [
     ...me.keys.map((k) => row('Sign-in key', `Added ${ago(k.created)}, ${k.used ? `used ${ago(k.used)}` : 'not used yet'}`, me.keys.length > 1 && button('Remove', async () => { if (await ask({ title: 'Remove this key?', text: 'It no longer signs you in. Devices that are signed in stay signed in.', yes: 'Remove', work: () => api('DELETE', `own/keys/${k.id}`) })) await showMe(); }))),
@@ -96,10 +97,14 @@ async function showMe() {
   fill('devicelist', account.devices.map((d) => (d.id === account.device ? row(PLATFORM[d.platform] ?? d.platform, 'This browser')
     : row(PLATFORM[d.platform] ?? d.platform, `Last seen ${ago(d.seen)}`, button('Sign out', async () => { if (await ask({ title: 'Sign out this device?', text: 'It keeps what it already has, but stops syncing.', yes: 'Sign out', work: () => api('DELETE', `devices/${d.id}`) })) await showMe(); })))));
 }
+async function rename() {
+  const name = el('input', { required: true, maxLength: 40, autocomplete: 'off', value: me.name });
+  if (await ask({ title: 'Your name on this server', yes: 'Save', more: [el('label', {}, 'Name', name)], work: () => api('POST', 'own/name', { name: name.value }) })) { await showMe(); await showPeople(); }
+}
 async function showPeople() {
   const { people } = await api('GET', 'own/people');
-  fill('peoplelist', people.map((p) => row(p.admin ? `${p.name} (admin)` : p.name, p.keys || p.devices ? `${p.seen ? `Last seen ${ago(p.seen)}` : 'Not seen yet'}, ${size(p.bytes)} synced` : 'Invited, hasn’t signed in yet',
-    ...(p.id === account.id ? [] : [
+  fill('peoplelist', people.map((p) => row(p.name + (p.id === account.id ? ' (you)' : p.admin ? ' (admin)' : ''), p.id === account.id && elsewhere ? 'Uses this server for Claude. Chats and settings sync through Updraft’s cloud, not here.' : p.keys || p.devices ? `${p.seen ? `Last seen ${ago(p.seen)}` : 'Not seen yet'}, ${p.bytes ? `${size(p.bytes)} synced` : 'nothing synced here yet'}` : 'Invited, hasn’t signed in yet',
+    ...(p.id === account.id ? [button('Rename', rename)] : [
       button('New link', async () => { let url; if (await ask({ title: `New sign-in link for ${p.name}?`, text: 'For a lost or stolen key. Their keys stop working and all their devices are signed out. What they synced stays.', yes: 'Make the link', work: async () => { url = (await api('POST', `own/people/${p.id}/link`, {})).url; } })) { await showPeople(); await showLink('Send them this link', 'It works once, for 3 days. Send it in a way only they can read.', url); } }),
       button('Remove', async () => { if (await ask({ title: `Remove ${p.name}?`, text: 'This deletes their account, everything they synced to this server and their machines. It can’t be undone. Their own computers keep their files.', yes: 'Remove', work: () => api('DELETE', `own/people/${p.id}`) })) await showPeople(); }),
     ]))));
@@ -115,8 +120,8 @@ const STATE = { on: 'On', off: 'Off', stopping: 'Shutting down…' };
 let polling;
 async function showMachines() {
   clearTimeout(polling);
-  const { machines, room, problem, size: each } = await api('GET', 'own/machines'), act = (m, what) => async () => { await api('POST', `own/machines/${m.id}/${what}`, {}); await showMachines(); };
-  fill('machinelist', machines.map((m) => row(m.name, `${STATE[m.state]}, ${size(m.used)} on disk`, el('span', { className: `dot ${m.state}` }),
+  const { machines, room, problem, direct, size: each } = await api('GET', 'own/machines'), act = (m, what) => async () => { await api('POST', `own/machines/${m.id}/${what}`, {}); await showMachines(); };
+  fill('machinelist', machines.map((m) => row(m.name, `${STATE[m.state]}, ${size(m.used)} on disk${direct ? ', without a virtual machine' : ''}`, el('span', { className: `dot ${m.state}` }),
     m.state === 'on' && button('Open', () => openTerminal(m), { className: 'btn small primary' }), m.state === 'on' && !signedIn(m).includes('claude') && button('Sign in to Claude', () => openTerminal(m, 'claude')), m.state === 'on' && !signedIn(m).includes('github') && button('Sign in to GitHub', () => openTerminal(m, 'github')), m.state === 'on' && button('Shut down', act(m, 'stop')), m.state === 'off' && button('Start', act(m, 'start')),
     m.state === 'off' && button('Delete', async () => { if (await ask({ title: `Delete ${m.name}?`, text: 'Everything on it is gone for good, also work that isn’t pushed yet.', yes: 'Delete', work: () => api('DELETE', `own/machines/${m.id}`) })) await showMachines(); }))),
   problem ?? `No machines yet. This server has room for ${Math.min(room.make, room.start)} now, each with ${each.cpus} processors, ${each.memory} MB of memory and up to ${each.disk} GB of disk.`);

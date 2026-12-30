@@ -5,12 +5,21 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     ca-certificates curl wget git openssh-client gh jq ripgrep unzip zip xz-utils build-essential python3 python3-venv python3-pip nodejs npm tmux bash-completion \
     libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 xvfb xauth dbus-x11 \
   && apt-get clean && rm -rf /var/lib/apt/lists/*
-COPY guest/updraft-size guest/updraft-idle guest/updraft-home guest/updraft-claude guest/bin/ /usr/local/bin/
+COPY guest/updraft-size guest/updraft-idle guest/updraft-home guest/updraft-claude guest/updraft-direct guest/bin/ /usr/local/bin/
 # Updraft for Linux, without a window: the released one, checked against guest/bin/RELEASE, unless you put your own `updraft` in guest/bin.
 RUN cd /usr/local/bin && read -r version sum < RELEASE && { [ -f updraft ] || { curl -fsSL "https://buildwithupdraft.com/download/linux/$version" -o updraft && echo "$sum  updraft" | sha256sum -c -; }; } && rm RELEASE README
 COPY guest/updraft-size.service guest/updraft-idle.service guest/updraft-idle.timer guest/updraft.service /etc/systemd/system/
 COPY guest/setup.sh /tmp/
 RUN chmod 755 /usr/local/bin/updraft* && sh /tmp/setup.sh && rm /tmp/setup.sh
+
+# For a server that can't run virtual machines (no-vm in compose.yaml): the same system, but as this container. Claude's user can't become root here.
+FROM guest AS no-vm
+RUN apt-get update && apt-get install -y --no-install-recommends nftables && rm -rf /var/lib/apt/lists/* \
+  && groupmod -g 20000 agent && usermod -u 20000 agent && rm -f /etc/sudoers.d/agent && sed -i '/updraft-size/d' /home/agent/.bash_profile && chown -R agent:agent /home/agent \
+  && dbus-uuidgen > /etc/machine-id && cp -a /home/agent /usr/share/updraft-home
+ENV NO_VM=1
+COPY manager.mjs firewall.nft start.sh /app/
+CMD ["sh", "/app/start.sh"]
 
 FROM debian:trixie-slim AS disk
 RUN apt-get update && apt-get install -y --no-install-recommends e2fsprogs qemu-utils

@@ -100,6 +100,11 @@ export async function ownRoute(req, env, url, me, deleteAccount) {
     const keys = await env.DB.prepare('SELECT id, created, used FROM keys WHERE user_id = ? ORDER BY created').bind(me.id).all();
     return json({ name: me.name || me.email, admin: !!me.admin, version: env.VERSION, keys: keys.results, machines: !!env.MACHINES });
   }
+  if (at === 'POST name') {
+    const n = nameOf((await body(req)).name);
+    const r = await env.DB.prepare('UPDATE users SET email = ?1, name = ?1 WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(?1) AND id != ?2)').bind(n, me.id).run();
+    return r.meta.changes ? json({}) : fail(409, 'Somebody here already has that name.');
+  }
   if (at === 'POST link') return json({ url: `${url.origin}/login/join#${await grant(env, 'join', me.id)}` });
   if (at === 'POST keys') { // one more, or a new one after the old one leaked
     const { key, sig } = await body(req);
