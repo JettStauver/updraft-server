@@ -125,6 +125,10 @@ This chat was about to move to another computer, but that did not work, so you a
 
 Shown in Updraft as What's New. New changes go under \`## Next\`; how to write and release them is in CLAUDE.md.
 
+## 26.1.66 - 2026-12-30
+- Your own server shows which account is yours, lets you change its name, and says so when your chats sync through Updraft's cloud.
+- Your own server also runs Claude on a VPS that can't run virtual machines, with a setting you choose yourself.
+
 ## 26.1.65 - 2026-12-30
 - Signing in to GitHub or Claude on your own server has a clear screen now: one button copies GitHub's code and opens the page. Once you're signed in, the button for it goes away.
 - Copy and paste work as usual in your server's terminal: Ctrl+C copies what you selected, Ctrl+V pastes.
